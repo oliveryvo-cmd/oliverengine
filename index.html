@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OliverEngine — Build Your Game</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:#0a0010;font-family:'Segoe UI',Arial,sans-serif;color:#fff;overflow:hidden;}
+
+/* TOP BAR */
+#topbar{height:52px;background:linear-gradient(90deg,#1a0030,#0d001a);border-bottom:2px solid #7b2ff7;display:flex;align-items:center;padding:0 16px;gap:12px;z-index:100;position:relative;}
+#logo{font-size:1.2rem;font-weight:900;background:linear-gradient(135deg,#7b2ff7,#00e5ff);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-right:8px;}
+.top-btn{padding:6px 16px;border-radius:8px;border:none;cursor:pointer;font-size:0.78rem;font-weight:700;letter-spacing:1px;transition:all 0.15s;}
+#btn-play{background:linear-gradient(135deg,#7b2ff7,#00e5ff);color:#fff;}
+#btn-play:hover{opacity:0.85;transform:scale(1.04);}
+#btn-stop{background:#ff2d55;color:#fff;display:none;}
+#btn-stop:hover{opacity:0.85;}
+#btn-save{background:rgba(255,255,255,0.08);color:#aaa;border:1px solid #333;}
+#btn-save:hover{background:rgba(255,255,255,0.14);color:#fff;}
+#btn-new{background:rgba(255,255,255,0.08);color:#aaa;border:1px solid #333;}
+#btn-new:hover{background:rgba(255,255,255,0.14);color:#fff;}
+#game-name{background:rgba(255,255,255,0.06);border:1px solid #333;border-radius:8px;padding:5px 12px;color:#fff;font-size:0.85rem;width:160px;outline:none;}
+#game-name:focus{border-color:#7b2ff7;}
+#status{margin-left:auto;font-size:0.65rem;color:#555;letter-spacing:2px;}
+
+/* LAYOUT */
+#layout{display:flex;height:calc(100vh - 52px);}
+
+/* LEFT PANEL — object palette */
+#palette{width:200px;background:#0d0020;border-right:1px solid #1a0035;padding:12px 8px;overflow-y:auto;flex-shrink:0;}
+#palette h3{font-size:0.6rem;letter-spacing:3px;color:#555;margin:8px 4px 10px;text-transform:uppercase;}
+.obj-btn{width:100%;padding:10px 8px;margin-bottom:6px;border-radius:10px;border:1px solid rgba(255,255,255,0.07);background:rgba(255,255,255,0.03);cursor:grab;display:flex;align-items:center;gap:10px;font-size:0.78rem;color:#ccc;transition:all 0.15s;user-select:none;}
+.obj-btn:hover{border-color:#7b2ff7;background:rgba(123,47,247,0.12);color:#fff;}
+.obj-btn .icon{font-size:1.3rem;width:28px;text-align:center;}
+.obj-btn .info{display:flex;flex-direction:column;}
+.obj-btn .oname{font-weight:700;font-size:0.75rem;}
+.obj-btn .odesc{font-size:0.6rem;color:#555;margin-top:1px;}
+
+/* CENTER — canvas */
+#canvas-wrap{flex:1;position:relative;overflow:hidden;background:#050008;}
+#scene-canvas{width:100%;height:100%;display:block;}
+#play-frame{position:absolute;inset:0;display:none;border:none;background:#000;}
+#drop-hint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;opacity:0;transition:opacity 0.2s;}
+#drop-hint span{background:rgba(123,47,247,0.3);border:2px dashed #7b2ff7;border-radius:16px;padding:20px 40px;font-size:1.1rem;color:#7b2ff7;font-weight:700;}
+
+/* RIGHT PANEL — properties */
+#props{width:220px;background:#0d0020;border-left:1px solid #1a0035;padding:12px;overflow-y:auto;flex-shrink:0;}
+#props h3{font-size:0.6rem;letter-spacing:3px;color:#555;margin:8px 4px 12px;text-transform:uppercase;}
+.prop-row{margin-bottom:12px;}
+.prop-label{font-size:0.62rem;color:#666;letter-spacing:1px;margin-bottom:4px;}
+.prop-input{width:100%;background:rgba(255,255,255,0.05);border:1px solid #222;border-radius:6px;padding:6px 8px;color:#fff;font-size:0.8rem;outline:none;}
+.prop-input:focus{border-color:#7b2ff7;}
+.prop-color{width:100%;height:32px;border:none;border-radius:6px;cursor:pointer;background:none;}
+#no-select{color:#444;font-size:0.75rem;text-align:center;margin-top:40px;line-height:2;}
+.prop-btn{width:100%;padding:7px;border-radius:8px;border:none;cursor:pointer;font-size:0.75rem;font-weight:700;margin-top:6px;}
+#btn-delete{background:#ff2d5520;color:#ff2d55;border:1px solid #ff2d5540;}
+#btn-delete:hover{background:#ff2d5540;}
+#btn-dup{background:rgba(123,47,247,0.15);color:#7b2ff7;border:1px solid rgba(123,47,247,0.3);}
+#btn-dup:hover{background:rgba(123,47,247,0.3);}
+
+/* Objects on canvas */
+.scene-obj{position:absolute;cursor:move;border:2px solid transparent;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:1.8rem;user-select:none;transition:border-color 0.1s;}
+.scene-obj:hover{border-color:rgba(123,47,247,0.6);}
+.scene-obj.selected{border-color:#7b2ff7;box-shadow:0 0 0 2px rgba(123,47,247,0.3);}
+.obj-label{position:absolute;bottom:-18px;left:50%;transform:translateX(-50%);font-size:0.55rem;color:#666;white-space:nowrap;pointer-events:none;}
+
+/* PLAY MODE */
+#play-overlay{position:absolute;inset:0;background:rgba(0,0,0,0.85);display:none;align-items:center;justify-content:center;flex-direction:column;gap:16px;}
+#play-overlay h2{font-size:2rem;font-weight:900;background:linear-gradient(135deg,#7b2ff7,#00e5ff);-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+#play-overlay p{color:#555;font-size:0.75rem;letter-spacing:2px;}
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div id="topbar">
+  <div id="logo">⚡ OliverEngine</div>
+  <input id="game-name" type="text" placeholder="My Awesome Game" value="LOCA: Rise of Cool Abilities">
+  <button class="top-btn" id="btn-new" onclick="newScene()">NEW</button>
+  <button class="top-btn" id="btn-save" onclick="saveGame()">SAVE</button>
+  <button class="top-btn" id="btn-play" onclick="playGame()">▶ PLAY</button>
+  <button class="top-btn" id="btn-stop" onclick="stopGame()">■ STOP</button>
+  <div id="status">DIFFERENTENGINE v1.0</div>
+</div>
+
+<div id="layout">
+  <!-- LEFT: Object Palette -->
+  <div id="palette">
+    <h3>Heroes</h3>
+    <div class="obj-btn" draggable="true" data-type="oliver" data-emoji="⚡" data-color="#ffd700" data-w="60" data-h="80">
+      <span class="icon">⚡</span>
+      <span class="info"><span class="oname">Oliver</span><span class="odesc">Lightning Speed</span></span>
+    </div>
+    <div class="obj-btn" draggable="true" data-type="maya" data-emoji="🧠" data-color="#6496ff" data-w="60" data-h="80">
+      <span class="icon">🧠</span>
+      <span class="info"><span class="oname">Maya</span><span class="odesc">Autism Focus</span></span>
+    </div>
+    <div class="obj-btn" draggable="true" data-type="jordan" data-emoji="🚀" data-color="#ff7832" data-w="60" data-h="80">
+      <span class="icon">🚀</span>
+      <span class="info"><span class="oname">Jordan</span><span class="odesc">Rocket Chair</span></span>
+    </div>
+    <div class="obj-btn" draggable="true" data-type="zara" data-emoji="💥" data-color="#b450ff" data-w="60" data-h="80">
+      <span class="icon">💥</span>
+      <span class="info"><span class="oname">Zara</span><span class="odesc">Time Slow</span></span>
+    </div>
+    <div class="obj-btn" draggable="true" data-type="eli" data-emoji="🌊" data-color="#32dc78" data-w="60" data-h="80">
+      <span class="icon">🌊</span>
+      <span class="info"><span class="oname">Eli</span><span class="odesc">Shockwave</span></span>
+    </div>
+
+    <h3>World</h3>
+    <div class="obj-btn" draggable="true" data-type="platform" data-emoji="🟦" data-color="#1a3a6a" data-w="120" data-h="24">
+      <span class="icon">🟦</span>
+      <span class="info"><span class="oname">Platform</span><span class="odesc">Jump on it</span></span>
+    </div>
+    <div class="obj-btn" draggable="true" data-type="cloud" data-emoji="☁️" data-color="#c8d8ff" data-w="140" data-h="50">
+      <span class="icon">☁️</span>
+      <span class="info"><span class="oname">Cloud</span><span class="odesc">Floaty ground</span></span>
+    </div>
+    <div class="obj-btn" draggable="true" data-type="planet" data-emoji="🪐" data-color="#4488ff" data-w="80" data-h="80">
+      <span class="icon">🪐</span>
+      <span class="info"><span class="oname">Planet</span><span class="odesc">Space object</span></span>
+    </div>
+    <div class="obj-btn" draggable="true" data-type="star" data-emoji="⭐" data-color="#ffd700" data-w="40" data-h="40">
+      <span class="icon">⭐</span>
+      <span class="info"><span class="oname">Star</span><span class="odesc">Collectible</span></span>
+    </div>
+
+    <h3>Enemies</h3>
+    <div class="obj-btn" draggable="true" data-type="villain" data-emoji="👹" data-color="#ff2244" data-w="60" data-h="80">
+      <span class="icon">👹</span>
+      <span class="info"><span class="oname">Villain</span><span class="odesc">Evil enemy</span></span>
+    </div>
+    <div class="obj-btn" draggable="true" data-type="boss" data-emoji="💀" data-color="#880000" data-w="100" data-h="120">
+      <span class="icon">💀</span>
+      <span class="info"><span class="oname">Boss</span><span class="odesc">Final enemy</span></span>
+    </div>
+    <div class="obj-btn" draggable="true" data-type="robot" data-emoji="🤖" data-color="#cc4400" data-w="60" data-h="80">
+      <span class="icon">🤖</span>
+      <span class="info"><span class="oname">Robot</span><span class="odesc">Machine enemy</span></span>
+    </div>
+
+    <h3>Effects</h3>
+    <div class="obj-btn" draggable="true" data-type="explosion" data-emoji="💥" data-color="#ff6600" data-w="60" data-h="60">
+      <span class="icon">💥</span>
+      <span class="info"><span class="oname">Explosion</span><span class="odesc">Boom effect</span></span>
+    </div>
+    <div class="obj-btn" draggable="true" data-type="portal" data-emoji="🌀" data-color="#7b2ff7" data-w="70" data-h="70">
+      <span class="icon">🌀</span>
+      <span class="info"><span class="oname">Portal</span><span class="odesc">Teleport</span></span>
+    </div>
+    <div class="obj-btn" draggable="true" data-type="checkpoint" data-emoji="🏁" data-color="#00ff88" data-w="40" data-h="80">
+      <span class="icon">🏁</span>
+      <span class="info"><span class="oname">Checkpoint</span><span class="odesc">Save point</span></span>
+    </div>
+  </div>
+
+  <!-- CENTER: Canvas -->
+  <div id="canvas-wrap">
+    <canvas id="scene-canvas"></canvas>
+    <div id="drop-hint"><span>Drop object here!</span></div>
+    <div id="play-overlay">
+      <h2>▶ GAME RUNNING</h2>
+      <p>PRESS STOP TO GO BACK TO EDITOR</p>
+    </div>
+  </div>
+
+  <!-- RIGHT: Properties -->
+  <div id="props">
+    <h3>Properties</h3>
+    <div id="no-select">Click an object<br>to edit it</div>
+    <div id="prop-fields" style="display:none;">
+      <div class="prop-row">
+        <div class="prop-label">NAME</div>
+        <input class="prop-input" id="prop-name" type="text">
+      </div>
+      <div class="prop-row">
+        <div class="prop-label">X POSITION</div>
+        <input class="prop-input" id="prop-x" type="number">
+      </div>
+      <div class="prop-row">
+        <div class="prop-label">Y POSITION</div>
+        <input class="prop-input" id="prop-y" type="number">
+      </div>
+      <div class="prop-row">
+        <div class="prop-label">WIDTH</div>
+        <input class="prop-input" id="prop-w" type="number">
+      </div>
+      <div class="prop-row">
+        <div class="prop-label">HEIGHT</div>
+        <input class="prop-input" id="prop-h" type="number">
+      </div>
+      <div class="prop-row">
+        <div class="prop-label">COLOR</div>
+        <input class="prop-color" id="prop-color" type="color">
+      </div>
+      <div class="prop-row">
+        <div class="prop-label">ROTATION</div>
+        <input class="prop-input" id="prop-rot" type="number" min="0" max="360">
+      </div>
+      <button class="prop-btn" id="btn-dup" onclick="duplicateSelected()">⧉ DUPLICATE</button>
+      <button class="prop-btn" id="btn-delete" onclick="deleteSelected()">🗑 DELETE</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== ENGINE CORE =====
+const canvas = document.getElementById('scene-canvas');
+const ctx = canvas.getContext('2d');
+const wrap = document.getElementById('canvas-wrap');
+
+let objects = [];
+let selected = null;
+let draggingNew = null;
+let dragOffX = 0, dragOffY = 0;
+let isPlaying = false;
+let idCounter = 1;
+
+// Resize canvas
+function resizeCanvas(){
+  canvas.width = wrap.clientWidth;
+  canvas.height = wrap.clientHeight;
+  render();
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+// ===== RENDER =====
+function render(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  // Space background
+  ctx.fillStyle = '#050008';
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+
+  // Grid
+  ctx.strokeStyle = 'rgba(123,47,247,0.08)';
+  ctx.lineWidth = 1;
+  for(let x=0;x<canvas.width;x+=40){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,canvas.height);ctx.stroke();}
+  for(let y=0;y<canvas.height;y+=40){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(canvas.width,y);ctx.stroke();}
+
+  // Stars bg
+  ctx.fillStyle='rgba(255,255,255,0.5)';
+  for(let i=0;i<80;i++){
+    const sx=(Math.sin(i*73.1)*0.5+0.5)*canvas.width;
+    const sy=(Math.cos(i*41.7)*0.5+0.5)*canvas.height;
+    ctx.beginPath();ctx.arc(sx,sy,Math.random()<0.1?2:1,0,Math.PI*2);ctx.fill();
+  }
+
+  // Draw objects
+  objects.forEach(obj => {
+    ctx.save();
+    ctx.translate(obj.x + obj.w/2, obj.y + obj.h/2);
+    ctx.rotate((obj.rot||0)*Math.PI/180);
+
+    // Glow
+    if(obj.color){
+      ctx.shadowColor = obj.color;
+      ctx.shadowBlur = 15;
+    }
+
+    // Background box for non-emoji
+    if(['platform','cloud'].includes(obj.type)){
+      ctx.fillStyle = obj.color || '#1a3a6a';
+      ctx.globalAlpha = 0.85;
+      const r = 8;
+      const x=-obj.w/2, y=-obj.h/2, w=obj.w, h=obj.h;
+      ctx.beginPath();ctx.moveTo(x+r,y);ctx.lineTo(x+w-r,y);ctx.quadraticCurveTo(x+w,y,x+w,y+r);
+      ctx.lineTo(x+w,y+h-r);ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+      ctx.lineTo(x+r,y+h);ctx.quadraticCurveTo(x,y+h,x,y+h-r);
+      ctx.lineTo(x,y+r);ctx.quadraticCurveTo(x,y,x+r,y);ctx.closePath();
+      ctx.fill();
+      ctx.globalAlpha=1;
+    }
+
+    // Emoji
+    ctx.shadowBlur=0;
+    const fs = Math.min(obj.w, obj.h) * 0.7;
+    ctx.font = `${fs}px serif`;
+    ctx.textAlign='center';
+    ctx.textBaseline='middle';
+    ctx.fillText(obj.emoji, 0, 0);
+
+    // Label
+    ctx.shadowBlur=0;
+    ctx.font='11px Segoe UI';
+    ctx.fillStyle='rgba(255,255,255,0.5)';
+    ctx.fillText(obj.name, 0, obj.h/2+12);
+
+    // Selection
+    if(obj === selected){
+      ctx.strokeStyle='#7b2ff7';
+      ctx.lineWidth=2;
+      ctx.shadowColor='#7b2ff7';
+      ctx.shadowBlur=10;
+      ctx.strokeRect(-obj.w/2-4, -obj.h/2-4, obj.w+8, obj.h+8);
+      // Corner handles
+      ctx.fillStyle='#7b2ff7';
+      [[-1,-1],[1,-1],[1,1],[-1,1]].forEach(([hx,hy])=>{
+        ctx.fillRect(hx*(obj.w/2+4)-4, hy*(obj.h/2+4)-4, 8, 8);
+      });
+    }
+
+    ctx.restore();
+  });
+
+  // Object count
+  ctx.fillStyle='rgba(123,47,247,0.4)';
+  ctx.font='11px monospace';
+  ctx.textAlign='left';
+  ctx.fillText(`${objects.length} objects`, 12, canvas.height-12);
+}
+
+// ===== DRAG FROM PALETTE =====
+document.querySelectorAll('.obj-btn').forEach(btn => {
+  btn.addEventListener('dragstart', e => {
+    draggingNew = {
+      type: btn.dataset.type,
+      emoji: btn.dataset.emoji,
+      color: btn.dataset.color,
+      w: parseInt(btn.dataset.w),
+      h: parseInt(btn.dataset.h),
+    };
+  });
+});
+
+wrap.addEventListener('dragover', e => {
+  e.preventDefault();
+  document.getElementById('drop-hint').style.opacity='1';
+});
+wrap.addEventListener('dragleave', () => {
+  document.getElementById('drop-hint').style.opacity='0';
+});
+wrap.addEventListener('drop', e => {
+  e.preventDefault();
+  document.getElementById('drop-hint').style.opacity='0';
+  if(!draggingNew) return;
+  const rect = wrap.getBoundingClientRect();
+  const x = e.clientX - rect.left - draggingNew.w/2;
+  const y = e.clientY - rect.top - draggingNew.h/2;
+  addObject({...draggingNew, x, y, rot:0, name: draggingNew.type, id: idCounter++});
+  draggingNew = null;
+});
+
+function addObject(obj){
+  objects.push(obj);
+  selectObj(obj);
+  render();
+}
+
+// ===== SELECT / MOVE =====
+canvas.addEventListener('mousedown', e => {
+  if(isPlaying) return;
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+  // Find clicked object (top-most first)
+  let found = null;
+  for(let i=objects.length-1;i>=0;i--){
+    const o=objects[i];
+    if(mx>=o.x&&mx<=o.x+o.w&&my>=o.y&&my<=o.y+o.h){found=o;break;}
+  }
+  if(found){
+    selectObj(found);
+    dragOffX=mx-found.x;
+    dragOffY=my-found.y;
+    canvas.style.cursor='grabbing';
+    const onMove=ev=>{
+      const r=canvas.getBoundingClientRect();
+      found.x=ev.clientX-r.left-dragOffX;
+      found.y=ev.clientY-r.top-dragOffY;
+      updatePropFields();
+      render();
+    };
+    const onUp=()=>{
+      canvas.style.cursor='default';
+      window.removeEventListener('mousemove',onMove);
+      window.removeEventListener('mouseup',onUp);
+    };
+    window.addEventListener('mousemove',onMove);
+    window.addEventListener('mouseup',onUp);
+  } else {
+    selectObj(null);
+    render();
+  }
+});
+
+function selectObj(obj){
+  selected=obj;
+  const pf=document.getElementById('prop-fields');
+  const ns=document.getElementById('no-select');
+  if(obj){
+    pf.style.display='block';
+    ns.style.display='none';
+    updatePropFields();
+  } else {
+    pf.style.display='none';
+    ns.style.display='block';
+  }
+  render();
+}
+
+function updatePropFields(){
+  if(!selected) return;
+  document.getElementById('prop-name').value=selected.name||'';
+  document.getElementById('prop-x').value=Math.round(selected.x);
+  document.getElementById('prop-y').value=Math.round(selected.y);
+  document.getElementById('prop-w').value=Math.round(selected.w);
+  document.getElementById('prop-h').value=Math.round(selected.h);
+  document.getElementById('prop-color').value=selected.color||'#7b2ff7';
+  document.getElementById('prop-rot').value=Math.round(selected.rot||0);
+}
+
+// Property changes
+['prop-name','prop-x','prop-y','prop-w','prop-h','prop-rot'].forEach(id=>{
+  document.getElementById(id).addEventListener('input', e=>{
+    if(!selected) return;
+    const v=e.target.value;
+    if(id==='prop-name') selected.name=v;
+    if(id==='prop-x') selected.x=parseFloat(v)||0;
+    if(id==='prop-y') selected.y=parseFloat(v)||0;
+    if(id==='prop-w') selected.w=parseFloat(v)||20;
+    if(id==='prop-h') selected.h=parseFloat(v)||20;
+    if(id==='prop-rot') selected.rot=parseFloat(v)||0;
+    render();
+  });
+});
+document.getElementById('prop-color').addEventListener('input',e=>{
+  if(!selected) return;
+  selected.color=e.target.value;
+  render();
+});
+
+// Delete key
+window.addEventListener('keydown',e=>{
+  if((e.key==='Delete'||e.key==='Backspace')&&selected&&e.target===document.body){
+    deleteSelected();
+  }
+});
+
+function deleteSelected(){
+  if(!selected) return;
+  objects=objects.filter(o=>o!==selected);
+  selectObj(null);
+  render();
+}
+
+function duplicateSelected(){
+  if(!selected) return;
+  const copy={...selected,x:selected.x+20,y:selected.y+20,id:idCounter++};
+  addObject(copy);
+}
+
+// ===== PLAY / STOP =====
+function playGame(){
+  isPlaying=true;
+  document.getElementById('btn-play').style.display='none';
+  document.getElementById('btn-stop').style.display='block';
+  document.getElementById('play-overlay').style.display='flex';
+  document.getElementById('status').textContent='▶ PLAYING';
+
+  // Simple play mode — animate objects
+  let frame=0;
+  const orig=objects.map(o=>({...o}));
+  function animate(){
+    if(!isPlaying) return;
+    frame++;
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    ctx.fillStyle='#050008';
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+
+    // Animated stars
+    ctx.fillStyle='#fff';
+    for(let i=0;i<80;i++){
+      const sx=(Math.sin(i*73.1+frame*0.001)*0.5+0.5)*canvas.width;
+      const sy=(Math.cos(i*41.7)*0.5+0.5)*canvas.height;
+      ctx.globalAlpha=0.3+Math.sin(frame*0.05+i)*0.3;
+      ctx.beginPath();ctx.arc(sx,sy,1,0,Math.PI*2);ctx.fill();
+    }
+    ctx.globalAlpha=1;
+
+    objects.forEach((obj,i)=>{
+      ctx.save();
+      // Bob up and down for heroes/enemies
+      let bobY=0;
+      if(['oliver','maya','jordan','zara','eli','villain','boss','robot'].includes(obj.type)){
+        bobY=Math.sin(frame*0.05+i)*5;
+      }
+      // Spin stars/portals
+      if(['star','portal','explosion'].includes(obj.type)){
+        obj.rot=(obj.rot||0)+2;
+      }
+
+      ctx.translate(obj.x+obj.w/2, obj.y+obj.h/2+bobY);
+      ctx.rotate((obj.rot||0)*Math.PI/180);
+
+      // Glow
+      if(obj.color){ctx.shadowColor=obj.color;ctx.shadowBlur=20;}
+
+      const fs=Math.min(obj.w,obj.h)*0.75;
+      ctx.font=`${fs}px serif`;
+      ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.fillText(obj.emoji,0,0);
+      ctx.restore();
+    });
+
+    // HUD
+    ctx.fillStyle='rgba(123,47,247,0.8)';
+    ctx.font='bold 14px Segoe UI';
+    ctx.textAlign='left';
+    ctx.fillText('▶ ' + (document.getElementById('game-name').value||'My Game'), 16, 24);
+    ctx.fillStyle='rgba(255,255,255,0.3)';
+    ctx.font='11px monospace';
+    ctx.fillText('PRESS STOP TO EDIT', 16, 42);
+
+    requestAnimationFrame(animate);
+  }
+  animate();
+}
+
+function stopGame(){
+  isPlaying=false;
+  document.getElementById('btn-play').style.display='block';
+  document.getElementById('btn-stop').style.display='none';
+  document.getElementById('play-overlay').style.display='none';
+  document.getElementById('status').textContent='DIFFERENTENGINE v1.0';
+  render();
+}
+
+// ===== SAVE / LOAD =====
+function saveGame(){
+  const data={
+    name:document.getElementById('game-name').value,
+    objects:objects
+  };
+  localStorage.setItem('differentengine_save',JSON.stringify(data));
+  document.getElementById('status').textContent='✓ SAVED!';
+  setTimeout(()=>document.getElementById('status').textContent='DIFFERENTENGINE v1.0',2000);
+}
+
+function newScene(){
+  if(objects.length>0&&!confirm('Start a new scene? Unsaved changes will be lost.')) return;
+  objects=[];selected=null;
+  selectObj(null);
+  render();
+}
+
+// Load saved game
+const saved=localStorage.getItem('differentengine_save');
+if(saved){
+  try{
+    const data=JSON.parse(saved);
+    document.getElementById('game-name').value=data.name||'';
+    objects=data.objects||[];
+    render();
+  }catch(e){}
+}
+</script>
+</body>
+</html>
